@@ -292,9 +292,7 @@ class ValidatorTest(unittest.TestCase):
         for label, blend in (
             ("empty", {}),
             ("only a mode", {"mode": "max"}),
-            ("native only", {"mode": "nativeOnly"}),
-            ("audio only", {"mode": "audioOnly"}),
-            ("lowest values", {"mode": "mix", "nativeGain": 0, "audioGain": 0, "duckDb": 0}),
+            ("lowest values", {"mode": "mix", "nativeGain": 0.01, "audioGain": 0, "duckDb": 0}),
             ("highest values", {"mode": "mix", "nativeGain": 4, "audioGain": 4, "duckDb": 24}),
         ):
             for kind in ("example-lv1", "example-lv2", "example-soundlist"):
@@ -303,6 +301,20 @@ class ValidatorTest(unittest.TestCase):
                     data.setdefault("outputs", {})["blend"] = blend
                     self.add_mod(data, files={"sounds.tsv": FULL_LIST} if kind == "example-soundlist" else None)
                     self.check()
+
+    def test_blend_warns_when_a_layer_is_switched_off(self):
+        for label, blend, messages in (
+            ("audio only", {"mode": "audioOnly"}, ["with mode 'audioOnly', the game's own rumble is lost"]),
+            ("native gain 0", {"nativeGain": 0}, ["with nativeGain 0, the game's own rumble is lost"]),
+            ("native gain 0.0", {"mode": "max", "nativeGain": 0.0}, ["with nativeGain 0, the game's own rumble is lost"]),
+            ("native only", {"mode": "nativeOnly"}, ["with mode 'nativeOnly', the mod's sound effects give no haptics"]),
+            ("nothing left", {"mode": "nativeOnly", "nativeGain": 0}, ["with nativeGain 0", "with mode 'nativeOnly'"]),
+        ):
+            with self.subTest(label):
+                data = example("example-lv1")
+                data["outputs"] = {"blend": blend}
+                self.add_mod(data)
+                self.check(warnings=messages)
 
     def test_blend_refuses(self):
         for label, blend, message in (

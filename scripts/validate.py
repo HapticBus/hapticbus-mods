@@ -79,6 +79,16 @@ def check_frequency(rel, data, schema):
                                    f"[{low}, {high}], so the {silent} band carries no signal")
 
 
+def check_blend(rel, data):
+    """Warn about settings that switch off one of the two layers. They are meant for comparing, not for a published mod."""
+    blend = data.get("outputs", {}).get("blend", {})
+    for setting, off in (("mode 'audioOnly'", blend.get("mode") == "audioOnly"), ("nativeGain 0", blend.get("nativeGain") == 0)):
+        if off:
+            report("warning", rel, f"outputs/blend: with {setting}, the game's own rumble is lost")
+    if blend.get("mode") == "nativeOnly":
+        report("warning", rel, "outputs/blend: with mode 'nativeOnly', the mod's sound effects give no haptics")
+
+
 def sound_problem(line, fields, categories, seen):
     """What is wrong with this line of sounds.tsv, or None. Adds a good one to seen."""
     if len(fields) != 4:
@@ -196,6 +206,7 @@ def main():
             report("error", rel, f"id '{data['id']}' must equal the folder name '{folder.name}'")
 
         check_frequency(rel, data, schema)
+        check_blend(rel, data)
 
         ac = data["game"]["antiCheat"]
         if ac["type"] != "none" and not ac.get("offlineModeAvailable", False):
