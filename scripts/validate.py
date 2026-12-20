@@ -116,8 +116,8 @@ def sound_problem(line, fields, categories, seen):
     return None
 
 
-def check_sound_list(rel, path, send, categories):
-    """Check sounds.tsv. rel is the path to show in messages."""
+def check_sound_list(rel, path, send, is_default, categories):
+    """Check sounds.tsv. rel is the path to show in messages. is_default: the mod does not set send itself."""
     if not path.is_file():
         report("error", rel, f"A sound-list mod needs a {SOUND_LIST}")
         return
@@ -153,9 +153,12 @@ def check_sound_list(rel, path, send, categories):
         report("error", rel, f"{len(problems) - MAX_LINE_ERRORS} more lines with errors")
     if problems:
         return
-    for category in send:
-        if category not in used:
+    unused = [category for category in send if category not in used]
+    if not is_default:
+        for category in unused:
             report("warning", rel, f"sounds.send lists '{category}', but no sound has that category")
+    elif unused == send:  # one of them missing is fine, as the author did not ask for it
+        report("warning", rel, f"No sound is sent: without sounds.send, only {' and '.join(send)} are")
 
 
 def main():
@@ -214,12 +217,12 @@ def main():
                                  "with it disabled (offlineModeAvailable: true). See docs/anticheat-policy.md")
 
         if "sounds" in data:
-            send = data["sounds"]["send"]
+            send = data["sounds"].get("send", schema["properties"]["sounds"]["properties"]["send"]["default"])
             for category in send:
                 if category in ("music", "voice"):
                     report("warning", rel, f"sounds.send includes '{category}', which HapticBus is meant to keep out")
             check_sound_list((mod_path.parent / SOUND_LIST).relative_to(root).as_posix(), folder / SOUND_LIST, send,
-                             schema["$defs"]["soundCategory"]["enum"])
+                             "send" not in data["sounds"], schema["$defs"]["soundCategory"]["enum"])
             if "mapping" in data:
                 report("warning", rel, "mapping has no effect in a sound-list mod yet")
         elif data["level"] == 1 and "mapping" in data:

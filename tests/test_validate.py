@@ -32,6 +32,7 @@ GOOD_LISTS = {
     "longest name": SOUNDS + ROW.replace("shot", "x" * 128),
     "name in another language": SOUNDS + ROW.replace("shot", "撃つ 音"),
     "category that is not sent": SOUNDS + ROW.replace("sfx", "voice"),
+    "voice without speech": SOUNDS + ROW.replace("sfx", "vocal"),
 }
 # Lists that both must refuse: {what: (list, part of the message)}
 BAD_LISTS = {
@@ -157,9 +158,11 @@ class ValidatorTest(unittest.TestCase):
     # ---- sound-list mods --------------------------------------------------
 
     def sound_list_mod(self, tsv=SOUNDS, send=("sfx", "ui"), **changes):
-        """The sound-list example with another list. tsv=None leaves the file out; changing a part to None removes it."""
+        """The sound-list example with another list. tsv=None leaves the file out, send=None the field; changing a part to None removes it."""
         data = example("example-soundlist")
-        data["sounds"]["send"] = list(send)
+        data["sounds"].pop("send", None)
+        if send is not None:
+            data["sounds"]["send"] = list(send)
         for key, value in changes.items():
             data.pop(key, None)
             if value is not None:
@@ -216,7 +219,30 @@ class ValidatorTest(unittest.TestCase):
         self.add_mod(data)
         self.check(errors=["'routing' is a required property"])
 
+    def test_send_is_optional(self):
+        for label, category in (("sound effects and interface", "ui"), ("sound effects and voices", "vocal"), ("speech is not sent", "voice")):
+            with self.subTest(label):
+                self.sound_list_mod(SOUNDS.replace("\tui\t", f"\t{category}\t"), send=None)
+                self.check()
+        with self.subTest("only voices without speech"):
+            self.sound_list_mod(HEADER + ROW.replace("sfx", "vocal"), send=None)
+            self.check()
+        with self.subTest("nothing is sent"):
+            self.sound_list_mod(HEADER + ROW.replace("sfx", "ui"), send=None)
+            self.check(warnings=["No sound is sent: without sounds.send, only sfx and vocal are"])
+
+    def test_default_of_send(self):
+        schema = json.loads((REPO / "schema" / "mod.schema.json").read_text(encoding="utf-8"))
+        default = schema["properties"]["sounds"]["properties"]["send"]["default"]
+        self.assertEqual(default, ["sfx", "vocal"])
+        self.sound_list_mod(SOUNDS.replace("\tui\t", "\tvocal\t"), send=default)  # writing it out is allowed, and changes nothing
+        self.check()
+
     def test_sound_list_warnings(self):
+        self.sound_list_mod(send=["sfx", "vocal"])
+        self.check(warnings=["sounds.send lists 'vocal', but no sound has that category"])
+        self.sound_list_mod(SOUNDS + ROW.replace("sfx", "voice"), send=["sfx", "voice"])
+        self.check(warnings=["sounds.send includes 'voice'"])
         self.sound_list_mod(send=["sfx", "ambience"])
         self.check(warnings=["sounds.send lists 'ambience', but no sound has that category"])
         self.sound_list_mod(SOUNDS + ROW.replace("sfx", "music"), send=["sfx", "music"])
