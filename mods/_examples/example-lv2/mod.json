@@ -20,13 +20,15 @@
     ]
   },
   "mapping": [
-    { "target": { "kind": "submix", "name": "Weapons" }, "outputs": { "triggerRight": 1.2, "gripRight": 0.5 } },
+    { "target": { "kind": "submix", "name": "Weapons" }, "outputs": { "triggerRight": 1.2, "gripRight": 0.5 }, "analysis": { "emphasis": { "strength": 1.5 } } },
     { "target": { "kind": "submix", "name": "SFX_Footsteps" }, "outputs": { "gripLeft": 0.3, "gripRight": 0.3 } }
   ],
   "outputs": {
     "masterGain": 1,
     "default": { "gripLeft": 1, "gripRight": 1 },
-    "lowCutHz": 20,
-    "highCutHz": 500
+    "analysis": {
+      "gate": { "thresholdDb": -45 },
+      "frequency": { "analysisBandHz": [30, 6000] }
+    }
   }
 }

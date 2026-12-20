@@ -139,6 +139,10 @@
         "properties": {
           "target": { "$ref": "#/$defs/target" },
           "outputs": { "$ref": "#/$defs/actuatorGains" },
+          "analysis": {
+            "description": "Overrides for this entry only. Fields left out keep the value from outputs.analysis.",
+            "$ref": "#/$defs/analysis"
+          },
           "comment": { "type": "string", "maxLength": 200 }
         }
       }
@@ -149,8 +153,7 @@
       "properties": {
         "masterGain": { "type": "number", "minimum": 0, "maximum": 4, "default": 1 },
         "default": { "$ref": "#/$defs/actuatorGains" },
-        "lowCutHz": { "type": "number", "minimum": 0, "maximum": 1000 },
-        "highCutHz": { "type": "number", "minimum": 20, "maximum": 20000 }
+        "analysis": { "$ref": "#/$defs/analysis" }
       }
     },
     "notes": { "$ref": "#/$defs/localizedText" }
@@ -210,6 +213,88 @@
         "triggerRight": { "$ref": "#/$defs/gain" }
       }
     },
-    "gain": { "type": "number", "minimum": 0, "maximum": 4 }
+    "gain": { "type": "number", "minimum": 0, "maximum": 4 },
+    "analysis": {
+      "description": "How audio is turned into haptics. Everything is optional; the host app uses the defaults for fields left out of outputs.analysis.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "envelope": {
+          "description": "How fast the strength follows the sound.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "attackMs": { "type": "number", "minimum": 1, "maximum": 50, "default": 5 },
+            "releaseMs": { "type": "number", "minimum": 10, "maximum": 500, "default": 80 }
+          }
+        },
+        "gate": {
+          "description": "Sound quieter than this gives no haptics. Keeps ambient noise out.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "thresholdDb": { "type": "number", "minimum": -80, "maximum": 0, "default": -50 }
+          }
+        },
+        "compressor": {
+          "description": "Evens out loud and quiet sounds.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "thresholdDb": { "type": "number", "minimum": -60, "maximum": 0, "default": -24 },
+            "ratio": { "type": "number", "minimum": 1, "maximum": 20, "default": 3 }
+          }
+        },
+        "curve": {
+          "description": "Strength curve.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "gamma": { "type": "number", "minimum": 0.3, "maximum": 3, "default": 1 }
+          }
+        },
+        "frequency": {
+          "description": "Which audio frequencies are analysed and where they end up in the range hands can feel. If crossoverHz lies outside analysisBandHz, only one of the two bands carries any signal.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "analysisBandHz": {
+              "description": "[min, max] of the audio that is analysed; min must be lower than max.",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "number", "minimum": 20, "maximum": 20000 },
+              "default": [20, 8000]
+            },
+            "crossoverHz": {
+              "description": "Where the low and high bands are split.",
+              "type": "number",
+              "minimum": 40,
+              "maximum": 400,
+              "default": 120
+            },
+            "tactileRangeHz": {
+              "description": "[min, max] of the vibration frequencies to aim for; min must be lower than max.",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "number", "minimum": 20, "maximum": 1000 },
+              "default": [40, 320]
+            }
+          }
+        },
+        "emphasis": {
+          "description": "Short extra pulses on sudden sounds such as gunshots and impacts.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "sensitivity": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5 },
+            "strength": { "type": "number", "minimum": 0, "maximum": 2, "default": 1 },
+            "minIntervalMs": { "type": "number", "minimum": 10, "maximum": 500, "default": 40 }
+          }
+        }
+      }
+    }
   }
 }
