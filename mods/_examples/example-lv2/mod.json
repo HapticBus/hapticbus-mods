@@ -1,0 +1,32 @@
+{
+  "$schema": "https://hapticbus.github.io/hapticbus-mods/schema/mod.schema.json",
+  "schemaVersion": 1,
+  "id": "example-lv2",
+  "name": { "en": "Example — Lv2 (Unreal)", "zh-TW": "範例 — Lv2（Unreal）", "zh-CN": "示例 — Lv2（Unreal）" },
+  "description": { "en": "Template: allowlist SFX submixes and send them to specific actuators." },
+  "version": "1.0.0",
+  "level": 2,
+  "authors": [{ "github": "your-github-name" }],
+  "game": {
+    "executables": ["ExampleShooter-Win64-Shipping.exe"],
+    "antiCheat": { "type": "eac", "offlineModeAvailable": true }
+  },
+  "engine": { "type": "unreal", "loader": "ue4ss" },
+  "routing": {
+    "defaultAction": "exclude",
+    "rules": [
+      { "action": "include", "target": { "kind": "submix", "name": "SFX_*" } },
+      { "action": "include", "target": { "kind": "submix", "name": "Weapons" } }
+    ]
+  },
+  "mapping": [
+    { "target": { "kind": "submix", "name": "Weapons" }, "outputs": { "triggerRight": 1.2, "gripRight": 0.5 } },
+    { "target": { "kind": "submix", "name": "SFX_Footsteps" }, "outputs": { "gripLeft": 0.3, "gripRight": 0.3 } }
+  ],
+  "outputs": {
+    "masterGain": 1,
+    "default": { "gripLeft": 1, "gripRight": 1 },
+    "lowCutHz": 20,
+    "highCutHz": 500
+  }
+}

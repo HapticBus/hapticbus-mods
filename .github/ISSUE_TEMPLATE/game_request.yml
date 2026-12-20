@@ -1,0 +1,35 @@
+name: Game request / 遊戲許願
+description: Ask for a mod for a game
+labels: ["game-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing requests first and 👍 them instead of opening a duplicate.
+        請先搜尋有沒有人許願過，有的話按 👍 就好，不用重開。
+  - type: input
+    id: game
+    attributes:
+      label: Game / 遊戲名稱
+    validations:
+      required: true
+  - type: input
+    id: store
+    attributes:
+      label: Store link / 商店頁面
+      placeholder: https://store.steampowered.com/app/...
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Audio engine, if you know / 音效引擎（知道的話）
+      options: [Not sure / 不確定, Wwise, FMOD, Unreal, Unity, Other / 其他]
+  - type: dropdown
+    id: anticheat
+    attributes:
+      label: Anti-cheat / 反作弊
+      options: [None / 無, "Yes, but can be played offline without it / 有，但可離線關閉", "Yes, always on / 有，無法關閉", Not sure / 不確定]
+  - type: textarea
+    id: why
+    attributes:
+      label: What shakes when it shouldn't? / 哪些不該震的在震？
+      placeholder: e.g. BGM in combat, NPC dialogue / 例如戰鬥 BGM、NPC 對話

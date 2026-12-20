@@ -1,0 +1,25 @@
+{
+  "$schema": "https://hapticbus.github.io/hapticbus-mods/schema/mod.schema.json",
+  "schemaVersion": 1,
+  "id": "example-lv1",
+  "name": { "en": "Example — Lv1 (Wwise)", "zh-TW": "範例 — Lv1（Wwise）", "zh-CN": "示例 — Lv1（Wwise）" },
+  "description": { "en": "Template: keep music and voice out, send everything else to the controller." },
+  "version": "1.0.0",
+  "level": 1,
+  "authors": [{ "github": "your-github-name" }],
+  "game": {
+    "executables": ["ExampleGame.exe"],
+    "stores": [{ "store": "steam", "appId": "000000" }],
+    "gameVersions": [{ "version": "1.0" }],
+    "antiCheat": { "type": "none" }
+  },
+  "engine": { "type": "wwise", "loader": "proxy-dll" },
+  "routing": {
+    "defaultAction": "include",
+    "rules": [
+      { "action": "exclude", "target": { "kind": "bus", "name": "Music*" }, "comment": "soundtrack" },
+      { "action": "exclude", "target": { "kind": "bus", "name": "VO*" }, "comment": "dialogue" },
+      { "action": "exclude", "target": { "kind": "bus", "id": 1234567890 }, "comment": "UI bus, name stripped in shipping build" }
+    ]
+  }
+}
