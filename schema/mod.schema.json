@@ -5,7 +5,7 @@
   "description": "Declares which audio of one game is sent to the controller, and how. Pure data: no code.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "id", "name", "version", "level", "authors", "game", "engine", "routing"],
+  "required": ["schemaVersion", "id", "name", "version", "level", "authors", "game", "engine"],
   "properties": {
     "$schema": { "type": "string" },
     "schemaVersion": { "const": 1 },
@@ -100,10 +100,31 @@
         "loader": {
           "description": "How the adapter gets into the game.",
           "enum": ["proxy-dll", "ue4ss", "bepinex", "melonloader"]
+        },
+        "adapter": {
+          "description": "ID of an official adapter, for games that need a specific one. xaudio2-soundlist picks sounds from a list (see sounds) instead of by bus or event name.",
+          "enum": ["xaudio2-soundlist"]
+        }
+      }
+    },
+    "sounds": {
+      "description": "Sound-list mods only, where it replaces routing. Sounds that are not in the list are never sent.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "send"],
+      "properties": {
+        "file": { "description": "The list, next to mod.json.", "const": "sounds.tsv" },
+        "send": {
+          "description": "Categories of the list that reach the controller.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/soundCategory" }
         }
       }
     },
     "routing": {
+      "description": "Which audio reaches the controller. Required, except in sound-list mods.",
       "type": "object",
       "additionalProperties": false,
       "required": ["defaultAction", "rules"],
@@ -162,9 +183,19 @@
     {
       "if": { "properties": { "level": { "enum": [2, 3] } } },
       "then": { "required": ["mapping"], "properties": { "mapping": { "minItems": 1 } } }
+    },
+    {
+      "$comment": "Sound-list adapters use sounds and are Lv1 for now, because a mapping target cannot name a sound category yet. Everything else uses routing.",
+      "if": {
+        "required": ["engine"],
+        "properties": { "engine": { "required": ["adapter"], "properties": { "adapter": { "enum": ["xaudio2-soundlist"] } } } }
+      },
+      "then": { "required": ["sounds"], "properties": { "routing": false, "level": { "const": 1 } } },
+      "else": { "required": ["routing"], "properties": { "sounds": false } }
     }
   ],
   "$defs": {
+    "soundCategory": { "enum": ["sfx", "footstep", "ui", "ambience", "other", "music", "voice"] },
     "localizedText": {
       "description": "Keys are language tags (en, zh-TW, zh-CN, ja…). English is required.",
       "type": "object",

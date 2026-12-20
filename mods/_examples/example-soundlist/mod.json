@@ -1,0 +1,18 @@
+{
+  "$schema": "https://hapticbus.github.io/hapticbus-mods/schema/mod.schema.json",
+  "schemaVersion": 1,
+  "id": "example-soundlist",
+  "name": { "en": "Example — sound list (XAudio2)", "zh-TW": "範例 — 音效清單（XAudio2）", "zh-CN": "示例 — 音效清单（XAudio2）" },
+  "description": { "en": "Template for games without bus or event names: sends only the sounds listed in sounds.tsv. All values in that file are made up." },
+  "version": "1.0.0",
+  "level": 1,
+  "authors": [{ "github": "your-github-name" }],
+  "game": {
+    "executables": ["ExampleClassic.exe"],
+    "stores": [{ "store": "steam", "appId": "000000" }],
+    "gameVersions": [{ "version": "1.0" }],
+    "antiCheat": { "type": "none" }
+  },
+  "engine": { "type": "other", "loader": "proxy-dll", "adapter": "xaudio2-soundlist" },
+  "sounds": { "file": "sounds.tsv", "send": ["sfx", "footstep", "ui", "ambience", "other"] }
+}

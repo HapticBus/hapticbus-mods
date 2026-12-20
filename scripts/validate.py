@@ -7,7 +7,9 @@ Prints GitHub Actions annotations when running in CI.
 """
 import json
 import os
+import re
 import sys
+import unicodedata
 from pathlib import Path
 
 try:
@@ -17,6 +19,15 @@ except ImportError:
 
 ALLOWED_FILES = {"mod.json", "README.md"}
 ALLOWED_PREFIX = "README."  # README.zh-TW.md, README.zh-CN.md …
+
+# Sound-list mods. The host app applies the same rules when it loads a list.
+SOUND_LIST = "sounds.tsv"
+SOUND_LIST_HEADER = "bytes\thash\tcategory\tname"
+SOUND_LIST_MAX_BYTES = 5 * 1024 * 1024
+SOUND_NAME_MAX = 128
+NO_FINGERPRINT = "cbf29ce484222325"  # a sound that starts with a long silence
+MAX_LINE_ERRORS = 20
+
 IN_CI = os.environ.get("GITHUB_ACTIONS") == "true"
 
 errors = 0
@@ -68,6 +79,75 @@ def check_frequency(rel, data, schema):
                                    f"[{low}, {high}], so the {silent} band carries no signal")
 
 
+def sound_problem(line, fields, categories, seen):
+    """What is wrong with this line of sounds.tsv, or None. Adds a good one to seen."""
+    if len(fields) != 4:
+        return f"expected 4 tab-separated columns, found {len(fields)}"
+    size, sound_hash, category, name = fields
+    number = re.fullmatch(r"0*([1-9][0-9]{0,9})", size)
+    if not number or int(number[1]) > 0xFFFFFFFF:
+        return "bytes must be a whole number from 1 to 4294967295"
+    if not re.fullmatch(r"[0-9a-f]{16}", sound_hash):
+        return "hash must be 16 lowercase hexadecimal characters"
+    if sound_hash == NO_FINGERPRINT:
+        return f"hash {NO_FINGERPRINT} means the sound has no fingerprint, so it cannot be recognised"
+    if category not in categories:
+        return f"unknown category {category[:40]!r}; use one of: {', '.join(categories)}"
+    # Length in UTF-16 units, which is how the host app counts.
+    if not 1 <= len(name.encode("utf-16-le")) // 2 <= SOUND_NAME_MAX:
+        return f"name must have 1 to {SOUND_NAME_MAX} characters"
+    if any(unicodedata.category(c) == "Cc" for c in name):
+        return "name must not contain control characters"
+    # Different sounds can share a hash; only the pair identifies one.
+    key = (int(number[1]), sound_hash)
+    if key in seen:
+        return f"same bytes and hash as line {seen[key]}"
+    seen[key] = line
+    return None
+
+
+def check_sound_list(rel, path, send, categories):
+    """Check sounds.tsv. rel is the path to show in messages."""
+    if not path.is_file():
+        report("error", rel, f"A sound-list mod needs a {SOUND_LIST}")
+        return
+    if path.stat().st_size > SOUND_LIST_MAX_BYTES:
+        report("error", rel, f"Larger than {SOUND_LIST_MAX_BYTES // (1024 * 1024)} MB")
+        return
+    try:
+        lines = [line.rstrip("\r") for line in path.read_bytes().decode("utf-8").split("\n")]
+    except UnicodeDecodeError as e:
+        report("error", rel, f"Not valid UTF-8 (byte {e.start})")
+        return
+    if lines[0] != SOUND_LIST_HEADER:
+        hint = " Save the file as UTF-8 without BOM." if lines[0].startswith("\ufeff") else ""
+        report("error", rel, f"The first line must be exactly: {SOUND_LIST_HEADER.replace(chr(9), '<Tab>')}.{hint}")
+        return
+    if lines[-1] == "":
+        lines.pop()
+    if len(lines) < 2:
+        report("error", rel, "The list is empty")
+        return
+
+    seen, used, problems = {}, set(), []
+    for line, text in enumerate(lines[1:], start=2):
+        fields = text.split("\t")
+        problem = sound_problem(line, fields, categories, seen)
+        if problem:
+            problems.append(f"line {line}: {problem}")
+        else:
+            used.add(fields[2])
+    for problem in problems[:MAX_LINE_ERRORS]:
+        report("error", rel, problem)
+    if len(problems) > MAX_LINE_ERRORS:
+        report("error", rel, f"{len(problems) - MAX_LINE_ERRORS} more lines with errors")
+    if problems:
+        return
+    for category in send:
+        if category not in used:
+            report("warning", rel, f"sounds.send lists '{category}', but no sound has that category")
+
+
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent)
     schema = json.loads((root / "schema" / "mod.schema.json").read_text(encoding="utf-8"))
@@ -84,9 +164,11 @@ def main():
         folder = mod_path.parent
 
         # Only data files may live in a mod folder.
-        for f in folder.iterdir():
+        for f in sorted(folder.iterdir()):
             if f.is_dir():
                 report("error", rel, f"Sub-folder not allowed in a mod folder: {f.name}")
+            elif f.name == SOUND_LIST:
+                pass  # depends on the kind of mod; checked below
             elif f.name not in ALLOWED_FILES and not (f.name.startswith(ALLOWED_PREFIX) and f.suffix == ".md"):
                 report("error", rel, f"File not allowed in a mod folder: {f.name}")
 
@@ -96,10 +178,17 @@ def main():
             report("error", rel, f"Invalid JSON: {e}")
             continue
 
+        if (folder / SOUND_LIST).exists() and not (isinstance(data, dict) and "sounds" in data):
+            report("error", rel, f"{SOUND_LIST} is only allowed in a sound-list mod (see engine.adapter)")
+
         schema_errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
         for e in schema_errors:
             where = "/".join(str(p) for p in e.path) or "(root)"
-            report("error", rel, f"{where}: {e.message}")
+            message = e.message
+            if e.validator is None:  # "routing": false or "sounds": false; jsonschema does not say where it was
+                where = next((key for key, value in data.items() if value is e.instance), where)
+                message = "not allowed in this kind of mod, which engine.adapter decides"
+            report("error", rel, f"{where}: {message}")
         if schema_errors:
             continue
 
@@ -113,7 +202,16 @@ def main():
             report("error", rel, "Games with active anti-cheat are only accepted when they can be played "
                                  "with it disabled (offlineModeAvailable: true). See docs/anticheat-policy.md")
 
-        if data["level"] == 1 and "mapping" in data:
+        if "sounds" in data:
+            send = data["sounds"]["send"]
+            for category in send:
+                if category in ("music", "voice"):
+                    report("warning", rel, f"sounds.send includes '{category}', which HapticBus is meant to keep out")
+            check_sound_list((mod_path.parent / SOUND_LIST).relative_to(root).as_posix(), folder / SOUND_LIST, send,
+                             schema["$defs"]["soundCategory"]["enum"])
+            if "mapping" in data:
+                report("warning", rel, "mapping has no effect in a sound-list mod yet")
+        elif data["level"] == 1 and "mapping" in data:
             report("warning", rel, "Lv1 mod has a mapping section; consider level 2")
 
         if not folder.name.startswith("_") and not folder.parent.name.startswith("_"):
