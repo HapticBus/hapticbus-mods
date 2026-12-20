@@ -174,7 +174,28 @@
       "properties": {
         "masterGain": { "type": "number", "minimum": 0, "maximum": 4, "default": 1 },
         "default": { "$ref": "#/$defs/actuatorGains" },
-        "analysis": { "$ref": "#/$defs/analysis" }
+        "analysis": { "$ref": "#/$defs/analysis" },
+        "blend": {
+          "description": "How haptics made from sound effects are layered on top of the game's own rumble. They are added to it, not a replacement for it. Everything is optional.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "description": "mix: add both · max: the stronger one wins · nativeOnly / audioOnly: only one of them, for comparing and debugging.",
+              "enum": ["mix", "max", "nativeOnly", "audioOnly"],
+              "default": "mix"
+            },
+            "nativeGain": { "description": "Strength of the game's own rumble.", "type": "number", "minimum": 0, "maximum": 4, "default": 1 },
+            "audioGain": { "description": "Strength of the haptics made from sound effects.", "type": "number", "minimum": 0, "maximum": 4, "default": 1 },
+            "duckDb": {
+              "description": "How far the haptics made from sound effects are lowered while the game's own rumble is at full strength.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 24,
+              "default": 6
+            }
+          }
+        }
       }
     },
     "notes": { "$ref": "#/$defs/localizedText" }

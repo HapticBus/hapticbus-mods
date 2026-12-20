@@ -60,6 +60,8 @@ BAD_LISTS = {
     "same sound twice": (SOUNDS + "100\t00000000000000aa\tui\tother\n", "line 4: same bytes and hash as line 2"),
 }
 
+FULL_LIST = (REPO / "mods" / "_examples" / "example-soundlist" / "sounds.tsv").read_bytes()
+
 
 def as_bytes(text):
     return text if isinstance(text, bytes) else text.encode("utf-8")
@@ -283,6 +285,48 @@ class ValidatorTest(unittest.TestCase):
             with self.subTest(label):
                 self.analysis_mod({"analysis": {"frequency": frequency}}, entry)
                 self.check(warnings=[message])
+
+    # ---- outputs.blend ----------------------------------------------------
+
+    def test_blend_accepts(self):
+        for label, blend in (
+            ("empty", {}),
+            ("only a mode", {"mode": "max"}),
+            ("native only", {"mode": "nativeOnly"}),
+            ("audio only", {"mode": "audioOnly"}),
+            ("lowest values", {"mode": "mix", "nativeGain": 0, "audioGain": 0, "duckDb": 0}),
+            ("highest values", {"mode": "mix", "nativeGain": 4, "audioGain": 4, "duckDb": 24}),
+        ):
+            for kind in ("example-lv1", "example-lv2", "example-soundlist"):
+                with self.subTest(label, kind=kind):
+                    data = example(kind)
+                    data.setdefault("outputs", {})["blend"] = blend
+                    self.add_mod(data, files={"sounds.tsv": FULL_LIST} if kind == "example-soundlist" else None)
+                    self.check()
+
+    def test_blend_refuses(self):
+        for label, blend, message in (
+            ("unknown mode", {"mode": "replace"}, "outputs/blend/mode: 'replace' is not one of"),
+            ("mode in capitals", {"mode": "Mix"}, "outputs/blend/mode"),
+            ("negative gain", {"nativeGain": -0.1}, "outputs/blend/nativeGain"),
+            ("gain too high", {"audioGain": 4.1}, "outputs/blend/audioGain"),
+            ("negative ducking", {"duckDb": -6}, "outputs/blend/duckDb"),
+            ("too much ducking", {"duckDb": 25}, "outputs/blend/duckDb"),
+            ("text for a number", {"duckDb": "6"}, "outputs/blend/duckDb"),
+            ("unknown field", {"gain": 1}, "'gain' was unexpected"),
+            ("not an object", "mix", "outputs/blend"),
+        ):
+            with self.subTest(label):
+                data = example("example-lv1")
+                data["outputs"] = {"blend": blend}
+                self.add_mod(data)
+                self.check(errors=[message])
+
+    def test_blend_is_not_a_mapping_setting(self):
+        data = example("example-lv2")
+        data["mapping"][0]["blend"] = {"mode": "max"}
+        self.add_mod(data)
+        self.check(errors=["'blend' was unexpected"])
 
 
 if __name__ == "__main__":

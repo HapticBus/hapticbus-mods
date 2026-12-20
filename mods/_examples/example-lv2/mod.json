@@ -29,6 +29,7 @@
     "analysis": {
       "gate": { "thresholdDb": -45 },
       "frequency": { "analysisBandHz": [30, 6000] }
-    }
+    },
+    "blend": { "mode": "mix", "audioGain": 0.8, "duckDb": 9 }
   }
 }
