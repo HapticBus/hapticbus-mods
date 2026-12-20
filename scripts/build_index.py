@@ -5,7 +5,11 @@ Usage: python scripts/build_index.py [repo_root] [out_dir]
 Writes:
   <out>/index.json                 list of all published mods
   <out>/mods/<id>/mod.json         each mod, unchanged
+  <out>/mods/<id>/sounds.tsv       its sound list, unchanged (sound-list mods only)
   <out>/schema/mod.schema.json     the schema
+Each mod in index.json has "files": every file the host app has to download, with its path
+relative to the site root, its size in bytes and its SHA-256. "path" and "sha256" of the mod
+itself are those of mod.json.
 Folders whose name starts with "_" (examples) are not published.
 Run scripts/validate.py first.
 """
@@ -15,6 +19,22 @@ import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+PUBLISHED_FILES = ("mod.json", "sounds.tsv")  # a README is for people browsing the repository
+
+
+def publish_files(folder, mod_id, out):
+    """Copy the mod's files byte for byte and return their entries for the index."""
+    files = []
+    for name in PUBLISHED_FILES:
+        source = folder / name
+        if not source.is_file():
+            continue
+        content = source.read_bytes()
+        path = f"mods/{mod_id}/{name}"
+        (out / path).write_bytes(content)
+        files.append({"path": path, "sha256": hashlib.sha256(content).hexdigest(), "bytes": len(content)})
+    return files
 
 
 def main():
@@ -30,11 +50,9 @@ def main():
     for mod_path in sorted((root / "mods").glob("*/mod.json")):
         if mod_path.parent.name.startswith("_"):
             continue
-        raw = mod_path.read_bytes()
-        data = json.loads(raw)
-        dest = out / "mods" / data["id"]
-        dest.mkdir()
-        (dest / "mod.json").write_bytes(raw)
+        data = json.loads(mod_path.read_bytes())
+        (out / "mods" / data["id"]).mkdir()
+        files = publish_files(mod_path.parent, data["id"], out)
         entries.append({
             "id": data["id"],
             "name": data["name"],
@@ -44,8 +62,9 @@ def main():
             "executables": data["game"]["executables"],
             "stores": data["game"].get("stores", []),
             "antiCheat": data["game"]["antiCheat"],
-            "path": f"mods/{data['id']}/mod.json",
-            "sha256": hashlib.sha256(raw).hexdigest(),
+            "path": files[0]["path"],
+            "sha256": files[0]["sha256"],
+            "files": files,
         })
 
     index = {
