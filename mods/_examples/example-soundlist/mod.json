@@ -3,16 +3,14 @@
   "schemaVersion": 1,
   "id": "example-soundlist",
   "name": { "en": "Example — sound list (XAudio2)", "zh-TW": "範例 — 音效清單（XAudio2）", "zh-CN": "示例 — 音效清单（XAudio2）" },
-  "description": { "en": "Template for games without bus or event names: sends the sound effects and the voices without speech that are listed in sounds.tsv. All values in that file are made up." },
+  "description": { "en": "Template for games whose sounds are recognised by their data. Everything in sounds.tsv vibrates. All values in that file are made up." },
   "version": "1.0.0",
-  "level": 1,
   "authors": [{ "github": "your-github-name" }],
   "game": {
     "executables": ["ExampleClassic.exe"],
     "stores": [{ "store": "steam", "appId": "000000" }],
-    "gameVersions": [{ "version": "1.0" }],
+    "gameVersions": [{ "version": "1.0.0.0" }],
     "antiCheat": { "type": "none" }
   },
-  "engine": { "type": "other", "loader": "proxy-dll", "adapter": "xaudio2-soundlist" },
-  "sounds": { "file": "sounds.tsv" }
+  "engine": { "adapter": "xaudio2-soundlist" }
 }

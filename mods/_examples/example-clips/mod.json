@@ -1,0 +1,15 @@
+{
+  "$schema": "https://hapticbus.github.io/hapticbus-mods/schema/mod.schema.json",
+  "schemaVersion": 1,
+  "id": "example-clips",
+  "name": { "en": "Example — clip list (Unity)", "zh-TW": "範例 — 聲音名稱清單（Unity）", "zh-CN": "示例 — 声音名称清单（Unity）" },
+  "description": { "en": "Template for games that use Unity's built-in audio, where every sound has a name. Every clip line in clips.tsv vibrates. All names in that file are made up." },
+  "version": "1.0.0",
+  "authors": [{ "github": "your-github-name" }],
+  "game": {
+    "executables": ["ExampleMystery.exe"],
+    "stores": [{ "store": "steam", "appId": "000000" }],
+    "antiCheat": { "type": "none" }
+  },
+  "engine": { "adapter": "unity-clips" }
+}

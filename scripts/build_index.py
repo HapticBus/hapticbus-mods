@@ -5,7 +5,7 @@ Usage: python scripts/build_index.py [repo_root] [out_dir]
 Writes:
   <out>/index.json                 list of all published mods
   <out>/mods/<id>/mod.json         each mod, unchanged
-  <out>/mods/<id>/sounds.tsv       its sound list, unchanged (sound-list mods only)
+  <out>/mods/<id>/<list>           its list, unchanged: sounds.tsv, routing.tsv or clips.tsv
   <out>/schema/mod.schema.json     the schema
 Each mod in index.json has "files": every file the host app has to download, with its path
 relative to the site root, its size in bytes and its SHA-256. "path" and "sha256" of the mod
@@ -20,7 +20,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-PUBLISHED_FILES = ("mod.json", "sounds.tsv")  # a README is for people browsing the repository
+# Every mod has mod.json and one of the lists. A README is for people browsing the repository.
+PUBLISHED_FILES = ("mod.json", "sounds.tsv", "routing.tsv", "clips.tsv")
 
 
 def publish_files(folder, mod_id, out):
@@ -57,8 +58,7 @@ def main():
             "id": data["id"],
             "name": data["name"],
             "version": data["version"],
-            "level": data["level"],
-            "engine": data["engine"]["type"],
+            "adapter": data["engine"]["adapter"],
             "executables": data["game"]["executables"],
             "stores": data["game"].get("stores", []),
             "antiCheat": data["game"]["antiCheat"],

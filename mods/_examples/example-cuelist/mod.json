@@ -1,0 +1,16 @@
+{
+  "$schema": "https://hapticbus.github.io/hapticbus-mods/schema/mod.schema.json",
+  "schemaVersion": 1,
+  "id": "example-cuelist",
+  "name": { "en": "Example — cue list (CRI)", "zh-TW": "範例 — cue 清單（CRI）", "zh-CN": "示例 — cue 清单（CRI）" },
+  "description": { "en": "Template for games whose sounds are cues of CRI. Everything in sounds.tsv vibrates. All values in that file are made up." },
+  "version": "1.0.0",
+  "authors": [{ "github": "your-github-name" }],
+  "game": {
+    "executables": ["ExampleSaga.exe"],
+    "executableFolder": "bin/x64",
+    "stores": [{ "store": "steam", "appId": "000000" }],
+    "antiCheat": { "type": "none" }
+  },
+  "engine": { "adapter": "cri-cuelist" }
+}

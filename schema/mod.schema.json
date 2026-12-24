@@ -2,13 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hapticbus.github.io/hapticbus-mods/schema/mod.schema.json",
   "title": "HapticBus game mod",
-  "description": "Declares which audio of one game is sent to the controller, and how. Pure data: no code.",
+  "description": "Says which game a mod is for and which adapter it needs. The sounds that reach the controller are in the list next to this file. Pure data: no code.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "id", "name", "version", "level", "authors", "game", "engine"],
+  "required": ["schemaVersion", "id", "name", "version", "authors", "game", "engine"],
   "properties": {
     "$schema": { "type": "string" },
     "schemaVersion": { "const": 1 },
+    "minAppVersion": {
+      "description": "The oldest HapticBus that can use this mod. An older one asks the player to update instead of reporting a broken mod.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$"
+    },
     "id": {
       "description": "Unique slug. Must equal the mod's folder name.",
       "type": "string",
@@ -20,11 +25,7 @@
     "version": {
       "description": "Version of this mod (semver), not of the game.",
       "type": "string",
-      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"
-    },
-    "level": {
-      "description": "1 = keep music/voice out; 2 = per-bus/event actuator mapping; 3 = hand-tuned effects.",
-      "enum": [1, 2, 3]
+      "pattern": "^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$"
     },
     "authors": {
       "type": "array",
@@ -45,13 +46,28 @@
       "required": ["executables", "antiCheat"],
       "properties": {
         "executables": {
-          "description": "File names of the game's process(es), e.g. game.exe. No folders.",
+          "description": "File names of the game's process(es), e.g. game.exe. No folders. Several only if they lie in the same folder.",
           "type": "array",
           "minItems": 1,
+          "maxItems": 8,
           "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[^\\\\/:*?\"<>|]+\\.exe$" }
+          "items": { "type": "string", "pattern": "^[^\\\\/:*?\"<>|\\x00-\\x1f]*[^\\\\/:*?\"<>|\\x00-\\x1f. ][. ]*\\.[eE][xX][eE]$" }
+        },
+        "executableFolder": {
+          "description": "Where the executables lie below the game's install folder, e.g. bin/x64. Only needed if the game brings another file with the same name in another folder.",
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[^\\\\/:*?\"<>|\\x00-\\x1f]*[^\\\\/:*?\"<>|\\x00-\\x1f. ](/[^\\\\/:*?\"<>|\\x00-\\x1f]*[^\\\\/:*?\"<>|\\x00-\\x1f. ]){0,7}$"
+        },
+        "nativeControllers": {
+          "description": "Controllers that the game reads by itself, without Steam: true or false for each one you checked. Leave out what you did not check. HapticBus hands its own controller to the game only where this says false, because a second one would press every button twice.",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": { "switchPro": { "type": "boolean" }, "dualSense": { "type": "boolean" } }
         },
         "stores": {
+          "description": "Each store once.",
           "type": "array",
           "items": {
             "type": "object",
@@ -60,32 +76,30 @@
             "properties": {
               "store": { "enum": ["steam", "epic", "gog", "xbox", "ea", "ubisoft", "battlenet", "other"] },
               "appId": { "type": "string", "minLength": 1, "maxLength": 64 }
-            }
+            },
+            "if": { "properties": { "store": { "const": "steam" } } },
+            "then": { "properties": { "appId": { "pattern": "^[0-9]+$" } } }
           }
         },
         "gameVersions": {
-          "description": "Game versions this mod was tested on. Optional exe hash lets the host warn on untested versions.",
+          "description": "Game versions this mod was tested on. The host app tells players when theirs is another one.",
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": ["version"],
             "properties": {
-              "version": { "type": "string", "minLength": 1, "maxLength": 40 },
-              "exeSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+              "version": { "description": "The file version of the executable, as Windows shows it under Properties, Details.", "type": "string", "minLength": 1, "maxLength": 40 }
             }
           }
         },
         "antiCheat": {
+          "description": "What the game uses. HapticBus does not load into a game with anti-cheat, so for now only mods with none are accepted.",
           "type": "object",
           "additionalProperties": false,
           "required": ["type"],
           "properties": {
-            "type": { "enum": ["none", "eac", "battleye", "ace", "vanguard", "nprotect", "xigncode", "other"] },
-            "offlineModeAvailable": {
-              "description": "True if the game can be launched with its anti-cheat disabled (e.g. an official offline mode).",
-              "type": "boolean"
-            }
+            "type": { "enum": ["none", "eac", "battleye", "vac", "ace", "vanguard", "nprotect", "xigncode", "other"] }
           }
         }
       }
@@ -93,100 +107,43 @@
     "engine": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type"],
+      "required": ["adapter"],
       "properties": {
-        "type": { "enum": ["wwise", "fmod", "unreal", "unity", "other"] },
-        "version": { "type": "string", "maxLength": 40 },
-        "loader": {
-          "description": "How the adapter gets into the game.",
-          "enum": ["proxy-dll", "ue4ss", "bepinex", "melonloader"]
-        },
         "adapter": {
-          "description": "ID of an official adapter, for games that need a specific one. xaudio2-soundlist picks sounds from a list (see sounds) instead of by bus or event name.",
-          "enum": ["xaudio2-soundlist"]
-        }
-      }
-    },
-    "sounds": {
-      "description": "Sound-list mods only, where it replaces routing. Sounds that are not in the list are never sent.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["file"],
-      "properties": {
-        "file": { "description": "The list, next to mod.json.", "const": "sounds.tsv" },
-        "send": {
-          "description": "Categories of the list that reach the controller. Without it, only sound effects and voices without speech do.",
-          "default": ["sfx", "vocal"],
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": { "$ref": "#/$defs/soundCategory" }
-        }
-      }
-    },
-    "routing": {
-      "description": "Which audio reaches the controller. Required, except in sound-list mods.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["defaultAction", "rules"],
-      "properties": {
-        "defaultAction": {
-          "description": "What happens to audio no rule matches. Lv1 mods usually use include and list music/voice as exclude rules.",
-          "enum": ["include", "exclude"]
+          "description": "ID of an official adapter. The end of the ID says what the mod brings: -soundlist or -cuelist a sounds.tsv, -routing a routing.tsv, -clips a clips.tsv.",
+          "enum": [
+            "xaudio2-soundlist", "xaudio2-27-soundlist", "fmod-soundlist", "fmodex-soundlist", "serious-soundlist",
+            "cri-cuelist",
+            "cri-routing", "wwise-routing", "scream-nca-routing",
+            "unity-clips"
+          ]
         },
-        "rules": {
-          "description": "Evaluated top to bottom; the first match wins.",
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["action", "target"],
-            "properties": {
-              "action": { "enum": ["include", "exclude"] },
-              "target": { "$ref": "#/$defs/target" },
-              "comment": { "type": "string", "maxLength": 200 }
-            }
-          }
-        }
-      }
-    },
-    "mapping": {
-      "description": "Lv2+: send matched audio to specific actuators. Audio routed in but not mapped uses outputs.default.",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["target", "outputs"],
-        "properties": {
-          "target": { "$ref": "#/$defs/target" },
-          "outputs": { "$ref": "#/$defs/actuatorGains" },
-          "analysis": {
-            "description": "Overrides for this entry only. Fields left out keep the value from outputs.analysis.",
-            "$ref": "#/$defs/analysis"
-          },
-          "comment": { "type": "string", "maxLength": 200 }
-        }
+        "dllName": {
+          "description": "The name that the adapter's DLL gets next to the game. Only for the adapter that can have several, and only if the first of them does not work in this game.",
+          "enum": ["XAudio2_7.dll", "X3DAudio1_7.dll", "version.dll"]
+        },
+        "version": { "description": "Version of the audio engine. Only a note for people.", "type": "string", "maxLength": 40 }
+      },
+      "dependentSchemas": {
+        "dllName": { "required": ["adapter"], "properties": { "adapter": { "const": "xaudio2-27-soundlist" } } }
       }
     },
     "outputs": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "masterGain": { "type": "number", "minimum": 0, "maximum": 4, "default": 1 },
-        "default": { "$ref": "#/$defs/actuatorGains" },
         "analysis": { "$ref": "#/$defs/analysis" },
         "blend": {
-          "description": "How haptics made from sound effects are layered on top of the game's own rumble. They are added to it, not a replacement for it. Everything is optional.",
+          "description": "How haptics made from sound effects are layered on top of the game's own rumble. They are added to it, not a replacement for it, and a mod cannot turn the game's own rumble down. Everything is optional.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "mode": {
-              "description": "mix: add both · max: the stronger one wins · nativeOnly / audioOnly: only one of them, for comparing and debugging.",
-              "enum": ["mix", "max", "nativeOnly", "audioOnly"],
+              "description": "mix: add both · max: the stronger one wins.",
+              "enum": ["mix", "max"],
               "default": "mix"
             },
-            "nativeGain": { "description": "Strength of the game's own rumble.", "type": "number", "minimum": 0, "maximum": 4, "default": 1 },
+            "nativeGain": { "description": "Strength of the game's own rumble. Never less than what the game sends.", "type": "number", "minimum": 1, "maximum": 4, "default": 1 },
             "audioGain": { "description": "Strength of the haptics made from sound effects.", "type": "number", "minimum": 0, "maximum": 4, "default": 1 },
             "duckDb": {
               "description": "How far the haptics made from sound effects are lowered while the game's own rumble is at full strength.",
@@ -201,26 +158,7 @@
     },
     "notes": { "$ref": "#/$defs/localizedText" }
   },
-  "allOf": [
-    {
-      "if": { "properties": { "level": { "enum": [2, 3] } } },
-      "then": { "required": ["mapping"], "properties": { "mapping": { "minItems": 1 } } }
-    },
-    {
-      "$comment": "Sound-list adapters use sounds and are Lv1 for now, because a mapping target cannot name a sound category yet. Everything else uses routing.",
-      "if": {
-        "required": ["engine"],
-        "properties": { "engine": { "required": ["adapter"], "properties": { "adapter": { "enum": ["xaudio2-soundlist"] } } } }
-      },
-      "then": { "required": ["sounds"], "properties": { "routing": false, "level": { "const": 1 } } },
-      "else": { "required": ["routing"], "properties": { "sounds": false } }
-    }
-  ],
   "$defs": {
-    "soundCategory": {
-      "description": "voice is speech, vocal is any other voice, such as shouts and roars.",
-      "enum": ["sfx", "vocal", "voice", "music", "ambience", "ui", "other", "footstep"]
-    },
     "localizedText": {
       "description": "Keys are language tags (en, zh-TW, zh-CN, ja…). English is required.",
       "type": "object",
@@ -228,50 +166,8 @@
       "propertyNames": { "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$" },
       "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 2000 }
     },
-    "target": {
-      "description": "What to match in the game's audio engine. Use name when the game keeps names, id when it doesn't (Wwise ShortID, FMOD GUID).",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["kind"],
-      "properties": {
-        "kind": {
-          "description": "bus: Wwise/FMOD bus · event: Wwise/FMOD event · submix / soundClass: Unreal · mixerGroup: Unity AudioMixerGroup",
-          "enum": ["bus", "event", "submix", "soundClass", "mixerGroup"]
-        },
-        "name": {
-          "description": "Exact name, path, or glob with * and ?. Case-sensitive.",
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 256
-        },
-        "id": {
-          "description": "Wwise ShortID (unsigned 32-bit integer) or FMOD GUID ({xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}).",
-          "oneOf": [
-            { "type": "integer", "minimum": 0, "maximum": 4294967295 },
-            { "type": "string", "pattern": "^\\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\}$" }
-          ]
-        }
-      },
-      "oneOf": [
-        { "required": ["name"], "not": { "required": ["id"] } },
-        { "required": ["id"], "not": { "required": ["name"] } }
-      ]
-    },
-    "actuatorGains": {
-      "description": "Gain per abstract actuator. Output backends map these onto each controller (e.g. grips → low/high-frequency motors on XInput pads).",
-      "type": "object",
-      "additionalProperties": false,
-      "minProperties": 1,
-      "properties": {
-        "gripLeft": { "$ref": "#/$defs/gain" },
-        "gripRight": { "$ref": "#/$defs/gain" },
-        "triggerLeft": { "$ref": "#/$defs/gain" },
-        "triggerRight": { "$ref": "#/$defs/gain" }
-      }
-    },
-    "gain": { "type": "number", "minimum": 0, "maximum": 4 },
     "analysis": {
-      "description": "How audio is turned into haptics. Everything is optional; the host app uses the defaults for fields left out of outputs.analysis.",
+      "description": "Experimental: these settings may still change, so leave them out for now. How audio is turned into haptics. Everything is optional; the host app uses the defaults for fields left out.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -310,7 +206,7 @@
           }
         },
         "frequency": {
-          "description": "Which audio frequencies are analysed and where they end up in the range hands can feel. If crossoverHz lies outside analysisBandHz, only one of the two bands carries any signal.",
+          "description": "Which audio frequencies are analysed. If crossoverHz lies outside analysisBandHz, only one of the two bands carries any signal.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -328,14 +224,6 @@
               "minimum": 40,
               "maximum": 400,
               "default": 120
-            },
-            "tactileRangeHz": {
-              "description": "[min, max] of the vibration frequencies to aim for; min must be lower than max.",
-              "type": "array",
-              "minItems": 2,
-              "maxItems": 2,
-              "items": { "type": "number", "minimum": 20, "maximum": 1000 },
-              "default": [40, 320]
             }
           }
         },

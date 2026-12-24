@@ -1,0 +1,18 @@
+{
+  "$schema": "https://hapticbus.github.io/hapticbus-mods/schema/mod.schema.json",
+  "schemaVersion": 1,
+  "id": "example-routing",
+  "name": { "en": "Example — routing (Wwise)", "zh-TW": "範例 — bus 清單（Wwise）", "zh-CN": "示例 — bus 清单（Wwise）" },
+  "description": { "en": "Template for games where whole mixer buses hold nothing but sound effects. Every bus in routing.tsv vibrates. All values in that file are made up." },
+  "version": "1.0.0",
+  "authors": [{ "github": "your-github-name" }],
+  "game": {
+    "executables": ["ExampleGame.exe"],
+    "stores": [{ "store": "steam", "appId": "000000" }],
+    "antiCheat": { "type": "none" }
+  },
+  "engine": { "adapter": "wwise-routing" },
+  "outputs": {
+    "blend": { "audioGain": 0.8, "duckDb": 9 }
+  }
+}

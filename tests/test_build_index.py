@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_validate import REPO, SOUNDS, example
+from test_validate import CLIPS, REPO, SOUNDS, WWISE, example
 
 # Windows line endings on purpose: the published file must keep every byte.
 SOUND_LIST = SOUNDS.replace("\n", "\r\n").encode("utf-8")
@@ -26,8 +26,9 @@ class BuildIndexTest(unittest.TestCase):
         cls.root, cls.out = tmp / "repo", tmp / "dist"
         shutil.copytree(REPO / "schema", cls.root / "schema")
         shutil.copytree(REPO / "mods" / "_examples", cls.root / "mods" / "_examples")
-        cls.add_mod(example("example-lv1", "plain-mod"), {"README.md": b"notes"})
-        cls.add_mod(example("example-soundlist", "list-mod"), {"README.md": b"notes", "sounds.tsv": SOUND_LIST})
+        cls.add_mod(example("example-soundlist", "sound-mod"), {"README.md": b"notes", "sounds.tsv": SOUND_LIST})
+        cls.add_mod(example("example-routing", "bus-mod"), {"README.zh-TW.md": b"notes", "routing.tsv": WWISE.encode()})
+        cls.add_mod(example("example-clips", "clip-mod"), {"clips.tsv": CLIPS.encode()})
         subprocess.run([sys.executable, str(REPO / "scripts" / "build_index.py"), str(cls.root), str(cls.out)],
                        check=True, capture_output=True)
         cls.index = json.loads((cls.out / "index.json").read_text(encoding="utf-8"))
@@ -44,15 +45,18 @@ class BuildIndexTest(unittest.TestCase):
     def paths(self, mod_id):
         return [f["path"] for f in self.mods[mod_id]["files"]]
 
-    def test_sound_list_mod_has_two_files(self):
-        self.assertEqual(self.paths("list-mod"), ["mods/list-mod/mod.json", "mods/list-mod/sounds.tsv"])
+    def test_every_mod_has_mod_json_and_its_list(self):
+        for mod_id, name in (("sound-mod", "sounds.tsv"), ("bus-mod", "routing.tsv"), ("clip-mod", "clips.tsv")):
+            with self.subTest(mod_id):
+                self.assertEqual(self.paths(mod_id), [f"mods/{mod_id}/mod.json", f"mods/{mod_id}/{name}"])
 
-    def test_other_mods_have_one_file(self):
-        self.assertEqual(self.paths("plain-mod"), ["mods/plain-mod/mod.json"])
+    def test_the_index_names_the_adapter(self):
+        self.assertEqual({mod_id: mod["adapter"] for mod_id, mod in self.mods.items()},
+                         {"sound-mod": "xaudio2-soundlist", "bus-mod": "wwise-routing", "clip-mod": "unity-clips"})
 
     def test_examples_are_not_published(self):
-        self.assertEqual(sorted(self.mods), ["list-mod", "plain-mod"])
-        self.assertEqual(sorted(p.name for p in (self.out / "mods").iterdir()), ["list-mod", "plain-mod"])
+        self.assertEqual(sorted(self.mods), ["bus-mod", "clip-mod", "sound-mod"])
+        self.assertEqual(sorted(p.name for p in (self.out / "mods").iterdir()), ["bus-mod", "clip-mod", "sound-mod"])
 
     def test_size_and_hash_match_the_published_files(self):
         for mod in self.index["mods"]:

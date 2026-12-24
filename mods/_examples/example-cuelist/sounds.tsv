@@ -1,0 +1,5 @@
+# hapticbus cri-cuelist 1
+sheet	id	index	category	name
+ExampleSheet_Battle	101	0	sfx	example_sword_hit
+ExampleSheet_Battle	102	1	vocal	example_monster_roar
+ExampleSheet_Menu	101	0	ui	example_ok

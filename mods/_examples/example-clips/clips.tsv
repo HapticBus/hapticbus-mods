@@ -1,0 +1,5 @@
+# hapticbus unity-clips 1
+skip	door_talk_*
+clip	door_*	sfx
+clip	monster_roar	vocal
+clip	menu_click	ui

@@ -1,0 +1,5 @@
+# hapticbus wwise-routing 1
+library	ExampleGame.exe
+engine	wwise-2016.2
+bus	SFX	sfx	1234567890
+bus	Footsteps	footstep	1234567890
